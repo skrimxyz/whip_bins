@@ -1,10 +1,7 @@
--- whip_bins: the settings page in /whip -> Settings -> Bins. config.lua holds the defaults; what an admin saves wins,
--- is written into Config on both sides and counts at once (a stash already open shows the new size when opened again).
-
 local function stashCard(model, label)
     return {
         key = 'Stash.' .. model, type = 'record', label = label,
-        help = 'The stash inside this model, searched with "Look inside" while its lid is open. Each bin of this model has its own contents, kept after a restart. Lowering the slots never hides what is already inside: a bin keeps as many slots as its last used one until it is emptied. Lowering the weight takes nothing out, but nothing more goes in.',
+        help = 'Searched with "Look inside" while the lid is open. Lowering the slots or weight never removes what is inside.',
         fields = {
             { key = 'enabled', type = 'bool', label = 'Can be searched' },
             { key = 'label', type = 'string', maxLen = 24, label = 'Name on the panel' },

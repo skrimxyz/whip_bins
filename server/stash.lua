@@ -1,22 +1,12 @@
--- Server: what is inside each bin. A store kind of our own ('whip_bin'): one stash per bin, known by its spot (where
--- the bin stands, as the lid is), so a map bin that streams out and back in, or is bumped a little, keeps its contents.
--- whip_core moves, weighs and syncs the items like any stash; this file only keeps them and writes them down.
---
--- Kept in two tables: whip_bins_stashes (one row per bin that holds something) and whip_bins_items (its slots). A bin
--- emptied loses its row again, so only bins with something inside are saved and read at start. A bin's contents are
--- read from the database the first time someone looks inside, then kept in memory (whip_core writes the changes).
--- Opened only by the server (OpenStore), only while its lid is open (server/main.lua), and closed on every screen
--- when its lid shuts.
-
 Stash = {}
 
 local KIND = 'whip_bin'
-local CELL = 10.0              -- metres: stashes are found by a grid of this size
-local stashes = {}             -- [key] = { key, model, x, y, z, slots = { [n] = { item, amount, metadata } }, loaded, saved }
-local cells = {}               -- ['cx:cy'] = { key, ... }
-local viewers = {}             -- [key] = { [source] = true }: who opened it (to close it when the lid shuts)
+local CELL = 10.0
+local stashes = {}
+local cells = {}
+local viewers = {}
 local dbReady = false
-local PRUNE_MS = 10 * 60000    -- an empty, unsaved stash nobody touched this long is let go from memory
+local PRUNE_MS = 10 * 60000
 
 local function cellKey(cx, cy) return ('%d:%d'):format(cx, cy) end
 
@@ -26,7 +16,6 @@ local function index(s)
     table.insert(cells[c], s.key)
 end
 
---- The stash at this spot (within Config.SameBin), or nil.
 local function find(x, y, z)
     local far = Config.SameBin * Config.SameBin
     local cx, cy = math.floor(x / CELL), math.floor(y / CELL)
@@ -51,17 +40,13 @@ end
 
 local function slotNum(slot) return math.tointeger(tonumber(slot)) end
 
--- ============================================================================================ the store kind
-
 local kind = {
-    -- key = { id } from OpenStore or from a player's drag: only a stash read in is answered
     resolve = function(key)
         local s = type(key) == 'table' and stashes[tostring(key.id)]
         return (s and s.loaded) and { id = s.key } or nil
     end,
     instanceId = function(_, h) return KIND .. ':' .. h.id end,
     label      = function(_, h) return tostring(cfgOf(stashes[h.id]).label or 'Bin') end,
-    -- what config says, but never fewer than the last slot in use (lowering it hides nothing)
     slots      = function(h)
         local s = stashes[h.id]
         if not s then return 1 end
@@ -89,11 +74,10 @@ local kind = {
         return true
     end,
     durability = 'writeBehind',
-    -- the whole bin written again (a handful of rows); an emptied bin loses its row
     persist = function(h)
         local s = stashes[h.id]
-        if not s then return {} end          -- let go (empty): nothing to write, and never a save stuck retrying
-        if not dbReady then return nil end   -- the tables aren't there yet: whip_core tries again
+        if not s then return {} end
+        if not dbReady then return nil end
         local q = { { query = 'DELETE FROM `whip_bins_items` WHERE `spot` = ?', values = { s.key } } }
         local any = false
         for slot, d in pairs(s.slots) do
@@ -117,9 +101,6 @@ local kind = {
     end,
 }
 
--- ============================================================================================ reading
-
---- Read a bin's contents in, once. Waits for the database (and for another player's read of the same bin).
 local function load(s)
     if s.loaded then return true end
     local giveUp = GetGameTimer() + 5000
@@ -142,13 +123,6 @@ local function load(s)
     return true
 end
 
--- ============================================================================================ opening and closing
-
---- Put the stash of the bin at this spot on the player's screen (made the first time). The caller checked that its
---- lid is open and that the player stands at it. `model` names its size (Config.Stash) for a bin seen the first time;
---- `now` is where the bin stands now (shoved off its spot by a car, say): the player is held near that while it is open.
----@return boolean ok
----@return string|nil why
 function Stash.open(source, x, y, z, model, now)
     if not dbReady then return false, 'The bins are not ready yet, try again in a moment' end
     local s = find(x, y, z)
@@ -172,9 +146,6 @@ function Stash.open(source, x, y, z, model, now)
     return true
 end
 
---- Let go of stashes that hold nothing and were never saved (a bin someone only looked into), so memory doesn't grow
---- with every bin looked into over a long uptime. Never one open on a screen, or changed in the last PRUNE_MS (a save
---- of it may still be on its way).
 local function prune()
     local now = GetGameTimer()
     for key, s in pairs(stashes) do
@@ -196,7 +167,6 @@ CreateThread(function()
     end
 end)
 
---- The lid of the bin at this spot shut: its stash closes on every screen it is open on.
 function Stash.closeAt(x, y, z)
     local s = find(x, y, z)
     local list = s and viewers[s.key]
@@ -211,8 +181,6 @@ AddEventHandler('playerDropped', function()
     local src = source
     for _, list in pairs(viewers) do list[src] = nil end
 end)
-
--- ============================================================================================ start
 
 Whip.register(function()
     local ok, why = Whip.core:RegisterStoreKind(KIND, kind)

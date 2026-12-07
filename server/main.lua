@@ -1,15 +1,7 @@
--- Server: which bins have their lid open, and the events that change it or look inside. Nothing here is saved: a
--- restart shuts every lid (what is inside is server/stash.lua's, kept in the database).
---
--- A bin is named by its SPOT, where it stood when the player's game first saw it ({ id, x, y, z }). The server can't
--- see map props, so it trusts a spot only within reach of where the player stands (near, on where the bin stands now)
--- and within Config.MaxDrift of that. A modified client could still name a spot where no bin stands, near itself:
--- that gets it a lid nobody else sees and a stash there, nothing it couldn't get from a real bin next to it.
-
-local open = {}       -- [id] = { id, x, y, z }
-local order = {}      -- ids, oldest first (Config.MaxOpen)
+local open = {}
+local order = {}
 local nextId = 0
-local recent = {}     -- { x, y, z, at }: bins whose lid moved in the last Config.LidLockMs
+local recent = {}
 
 local function dropFromOrder(id)
     for i = #order, 1, -1 do
@@ -23,10 +15,9 @@ local function shut(id)
     open[id] = nil
     dropFromOrder(id)
     TriggerClientEvent('whip_bins:client:lid', -1, b, false)
-    Stash.closeAt(b.x, b.y, b.z)   -- a shut lid: nobody is looking inside any more
+    Stash.closeAt(b.x, b.y, b.z)
 end
 
---- True if the bin at this spot had its lid moved too recently (then the press is ignored); else marks it moved now.
 local function locked(x, y, z)
     local now, far = GetGameTimer(), Config.SameBin * Config.SameBin
     for i = #recent, 1, -1 do
@@ -42,7 +33,6 @@ local function locked(x, y, z)
     return false
 end
 
---- The open bin at this spot, if any.
 local function openNear(x, y, z)
     local best, bestD = nil, Config.SameBin * Config.SameBin
     for id, b in pairs(open) do
@@ -53,16 +43,11 @@ local function openNear(x, y, z)
     return best
 end
 
---- Is where the bin stands now (cx, cy, cz) near enough its spot to be that bin? A car can shove a bin a long way,
---- but not across the map: a farther claim is refused (it would reach a bin's lid and stash from afar).
 local function nearSpot(x, y, z, cx, cy, cz)
     return (cx - x) ^ 2 + (cy - y) ^ 2 + (cz - z) ^ 2 <= Config.MaxDrift * Config.MaxDrift
 end
 
 Whip.register(function()
-    -- The player names the bin by its spot (where it stood when their game first saw it: its name here and in the
-    -- stash) and says which way the lid should go, and where the bin stands now (a car may have shoved it far off its
-    -- spot): near holds them to where it stands, and that may be at most Config.MaxDrift from the spot.
     Whip.core:SecureEvent('whip_bins:lid', {
         rateLimit = 600,
         burst     = 2,
@@ -77,7 +62,7 @@ Whip.register(function()
         },
         near = {
             at      = function(_, _, _, _, _, _, cx, cy, cz) return vector3(cx, cy, cz) end,
-            range   = function() return Config.Reach + 2.5 end,   -- where the bin stands now
+            range   = function() return Config.Reach + 2.5 end,
             message = 'Walk up to the bin',
         },
     }, function(source, player, x, y, z, opening, cx, cy, cz)
@@ -87,8 +72,8 @@ Whip.register(function()
             if here and not locked(x, y, z) then shut(here) end
             return
         end
-        if here then return end   -- already open (someone was quicker)
-        if locked(x, y, z) then return end   -- its lid is still moving
+        if here then return end
+        if locked(x, y, z) then return end
 
         nextId = nextId + 1
         local b = { id = nextId, x = x, y = y, z = z }
@@ -98,8 +83,6 @@ Whip.register(function()
         TriggerClientEvent('whip_bins:client:lid', -1, b, true)
     end)
 
-    -- "Look inside" an open bin: its stash on the player's screen (server/stash.lua). The model only says how big a
-    -- bin seen the first time is (Config.Stash); a closed lid opens nothing.
     local modelNames = {}
     for m in pairs(Config.Models) do modelNames[#modelNames + 1] = m end
     Whip.core:SecureEvent('whip_bins:stash', {
@@ -126,7 +109,6 @@ Whip.register(function()
         if not ok then return false, why end
     end)
 
-    -- A player whose game just started this resource asks which lids are open (before a character too).
     Whip.core:SecureCallback('whip_bins:list', {
         rateLimit     = 2000,
         burst         = 2,
