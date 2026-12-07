@@ -2,6 +2,8 @@
 
 Street bins and dumpsters you can open, close and search, for the [WHIP](https://whipfx.net) FiveM framework.
 
+![whip_bins preview](media/preview.webp)
+
 - **Open / Close lid** on every `prop_bin_08a` street bin and every `prop_dumpster_01a`, `prop_dumpster_02a` and `prop_dumpster_02b` dumpster on the map.
 - The lid swings open and shut smoothly, the same for every player, also for players who join later.
   - Street bins: moved by the game's own physics. Kicked or knocked over, an open bin stays open, and a bin is never frozen.
