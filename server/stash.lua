@@ -146,6 +146,39 @@ function Stash.open(source, x, y, z, model, now)
     return true
 end
 
+Stash.KIND = KIND
+
+function Stash.labelOf(s) return tostring(cfgOf(s).label or 'Bin') end
+
+function Stash.summary()
+    local counts = {}
+    local ok, rows = pcall(MySQL.query.await, 'SELECT `spot`, COUNT(*) AS `n` FROM `whip_bins_items` GROUP BY `spot`')
+    if ok and type(rows) == 'table' then
+        for _, r in ipairs(rows) do counts[tostring(r.spot)] = tonumber(r.n) or 0 end
+    end
+    local list = {}
+    for key, s in pairs(stashes) do
+        local n = 0
+        if s.loaded then
+            for _ in pairs(s.slots) do n = n + 1 end
+        else
+            n = counts[key] or 0
+        end
+        if n > 0 then
+            list[#list + 1] = { key = key, model = s.model, label = Stash.labelOf(s), x = s.x, y = s.y, z = s.z, items = n }
+        end
+    end
+    return list
+end
+
+function Stash.contents(key)
+    local s = stashes[key]
+    if not s then return false, 'That bin is gone' end
+    if not load(s) then return false, 'Could not read that bin, try again' end
+    s.touched = GetGameTimer()
+    return s
+end
+
 local function prune()
     local now = GetGameTimer()
     for key, s in pairs(stashes) do
@@ -171,15 +204,29 @@ function Stash.closeAt(x, y, z)
     local s = find(x, y, z)
     local list = s and viewers[s.key]
     if not list then return end
-    viewers[s.key] = nil
+    local admins = {}
+    for src, how in pairs(list) do
+        if how == 'admin' then admins[src] = how end
+    end
+    viewers[s.key] = next(admins) and admins or nil
     CreateThread(function()
-        for src in pairs(list) do Whip.core:CloseStore(src, { kind = KIND, id = s.key }) end
+        for src, how in pairs(list) do
+            if how ~= 'admin' then Whip.core:CloseStore(src, { kind = KIND, id = s.key }) end
+        end
     end)
+end
+
+function Stash.watch(key, src)
+    viewers[key] = viewers[key] or {}
+    if not viewers[key][src] then viewers[key][src] = 'admin' end
 end
 
 AddEventHandler('playerDropped', function()
     local src = source
-    for _, list in pairs(viewers) do list[src] = nil end
+    for key, list in pairs(viewers) do
+        list[src] = nil
+        if next(list) == nil then viewers[key] = nil end
+    end
 end)
 
 Whip.register(function()

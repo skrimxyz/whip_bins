@@ -18,7 +18,7 @@ Street bins and dumpsters you can open, close and search, for the [WHIP](https:/
 
 ## Requirements
 
-- [whip_core](https://github.com/WHIPFX/whip_core) 1.0 or newer, with **the patches below**.
+- [whip_core](https://github.com/WHIPFX/whip_core) 1.6.2 or newer (tested on 1.6.3), with **the patches below**.
 - oxmysql. Started before WHIP, as WHIP already needs.
 - OneSync, as WHIP already needs.
 
@@ -132,6 +132,15 @@ Add these two entries to the glyph list (for example right before the `camera:` 
 | `Config.Lid` | | The street bin lid's physics. Measured in game: leave as is unless you know why |
 
 To move a prompt, look at a bin with developer mode on and run whip_core's `/promptoffset`. Put the numbers it prints into `promptOffset` and `promptHeading` of that kind.
+
+## Staff
+
+**`/w` → Bins** (needs the `whip.devtools` ace) lists every bin with something inside, nearest first.
+
+- Open a bin to see what is in it, its weight and limit.
+- Delete one stack, or empty the whole bin (press twice to confirm). Both are written to the Activity Log
+  (`bin_item_removed`, `bin_emptied`).
+- **Open the stash** to move items by hand, or **Teleport there**.
 
 ## How it works
 
